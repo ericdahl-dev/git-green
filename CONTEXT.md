@@ -198,7 +198,8 @@ interval   = max(configured, time to reset / affordable)
   formula lands below the configured interval, and the configured one wins.
 - **Rate limited**: when GitHub refuses a token anyway (a 403 with a reset,
   or a secondary limit with retry-after, or 60s when it gives none), that
-  token is held until the reset. Its Repos go stale with the reason, unlike
+  token is held until the reset, or the latest one when several fetches were
+  refused at once. Its Repos go stale with the reason, unlike
   paced Repos, which just wait, and the title bar says the token is rate
   limited and when it retries.
 

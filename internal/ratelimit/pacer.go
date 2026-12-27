@@ -117,7 +117,8 @@ func (p *Pacer) Observe(token, org string, calls int, b Budget) {
 
 // Failed records a fetch error. When GitHub refused the token for its rate
 // limit, the token is held until the reset GitHub gave, and Failed reports
-// true.
+// true. Fetches overlap, so a short wait may arrive after a long one; the
+// longest stands.
 func (p *Pacer) Failed(token string, err error) bool {
 	var rlErr *github.RateLimitError
 	var abuseErr *github.AbuseRateLimitError
@@ -136,7 +137,9 @@ func (p *Pacer) Failed(token string, err error) bool {
 		return false
 	}
 	p.mu.Lock()
-	p.token(token).limited = until
+	if pc := p.token(token); until.After(pc.limited) {
+		pc.limited = until
+	}
 	p.mu.Unlock()
 	logx.Debug("rate limited", "until", until)
 	return true
