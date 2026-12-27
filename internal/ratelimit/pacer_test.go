@@ -106,6 +106,28 @@ func TestPacerHonorsRetryAfter(t *testing.T) {
 	}
 }
 
+// Repos on one token are fetched at once, so refusals land in any order.
+func TestPacerKeepsTheLongestHold(t *testing.T) {
+	short, long := time.Minute, 3*time.Minute
+	for name, waits := range map[string][]time.Duration{
+		"long then short": {long, short},
+		"short then long": {short, long},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, c := newTestPacer()
+			want := c.t.Add(long)
+			for _, wait := range waits {
+				if !p.Failed("tok", &github.AbuseRateLimitError{RetryAfter: &wait}) {
+					t.Fatal("a refusal must be reported as rate limited")
+				}
+			}
+			if until, limited := p.LimitedUntil("tok"); !limited || !until.Equal(want) {
+				t.Errorf("held until %s (limited %v), want %s", until, limited, want)
+			}
+		})
+	}
+}
+
 func TestPacerIgnoresOtherErrors(t *testing.T) {
 	p, _ := newTestPacer()
 	if p.Failed("tok", errors.New("boom")) {
